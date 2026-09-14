@@ -4,10 +4,12 @@ use std::path::{Path, PathBuf};
 
 use chrono::{Datelike, Local, NaiveDate};
 use clap::{Parser, ValueEnum};
+use serde::Deserialize;
 
 use crate::model::AuthorMode;
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, ValueEnum)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, ValueEnum, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum OutputFormat {
     #[default]
     Auto,
@@ -81,8 +83,8 @@ pub struct Cli {
     pub show_all: bool,
 
     /// Select the output format.
-    #[arg(long, value_enum, default_value = "auto", conflicts_with_all = ["csv", "json"])]
-    pub format: OutputFormat,
+    #[arg(long, value_enum, conflicts_with_all = ["csv", "json"])]
+    pub format: Option<OutputFormat>,
 
     /// Print Python-compatible CSV output.
     #[arg(long, conflicts_with_all = ["format", "json"])]
@@ -160,7 +162,7 @@ impl Cli {
         } else if self.csv {
             OutputFormat::Csv
         } else {
-            self.format
+            self.format.unwrap_or_default()
         };
 
         Ok(ValidatedCli {

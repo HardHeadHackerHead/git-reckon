@@ -2,6 +2,7 @@ use std::process::ExitCode;
 
 use clap::Parser;
 use gitstats::cli::Cli;
+use gitstats::config::load_settings;
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
@@ -12,7 +13,7 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    if let Err(error) = cli.validate_now(&current_dir) {
+    if let Err(error) = load_settings(&cli, &current_dir, chrono::Local::now().date_naive()) {
         eprintln!("error: {error}");
         return ExitCode::from(2);
     }

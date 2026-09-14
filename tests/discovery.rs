@@ -155,9 +155,9 @@ fn expands_tilde_for_explicit_repositories() {
 }
 
 #[test]
-fn rejects_an_explicit_path_that_is_not_a_repository() {
+fn retains_an_explicit_missing_path_for_per_repository_diagnostics() {
     let temp = tempfile::tempdir().unwrap();
-    let error =
-        discover_repositories(temp.path(), &[PathBuf::from("missing")], &[], &[]).unwrap_err();
-    assert!(error.to_string().contains("does not contain a .git"));
+    let found = discover_repositories(temp.path(), &[PathBuf::from("missing")], &[], &[]).unwrap();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].display, "missing");
 }

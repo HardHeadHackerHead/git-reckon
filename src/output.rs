@@ -1,8 +1,11 @@
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
 
+use serde::Serialize;
+
 use crate::cli::DateRange;
 use crate::model::{AuthorMode, RepositoryStats, Totals};
+use crate::runner::{Diagnostic, RunOutcome};
 
 #[derive(Debug, Clone)]
 pub struct Report<'a> {
@@ -123,6 +126,143 @@ pub fn render_csv(report: &Report<'_>, current_dir: &Path) -> String {
         );
     }
     output
+}
+
+pub fn render_text(report: &Report<'_>) -> String {
+    let mut output = format!(
+        "RANGE\t{}\t{}\n",
+        escape_text(&report.range.start),
+        escape_text(&report.range.end)
+    );
+    for result in report
+        .results
+        .iter()
+        .filter(|result| report.show_all || result.commits > 0)
+    {
+        writeln!(
+            output,
+            "RESULT\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+            escape_text(&result.repo.to_string_lossy()),
+            escape_text(result.author.as_deref().unwrap_or("")),
+            result.commits,
+            result.files,
+            result.insertions,
+            result.deletions,
+            result.changed_lines(),
+        )
+        .expect("writing to a String cannot fail");
+    }
+    let totals = Totals::from_results(report.results);
+    writeln!(
+        output,
+        "TOTAL\t{}\t{}\t{}\t{}\t{}\t{}",
+        totals.active_projects,
+        totals.commits,
+        totals.files,
+        totals.insertions,
+        totals.deletions,
+        totals.changed_lines(),
+    )
+    .expect("writing to a String cannot fail");
+    output
+}
+
+pub fn render_json(
+    settings_range: &DateRange,
+    author_mode: &AuthorMode,
+    excluded_repos: &[String],
+    excluded_extensions: &[String],
+    show_all: bool,
+    outcome: &RunOutcome,
+) -> Result<String, serde_json::Error> {
+    let envelope = JsonEnvelope {
+        schema_version: 1,
+        range: settings_range,
+        author_mode,
+        filters: JsonFilters {
+            excluded_repositories: excluded_repos,
+            excluded_extensions,
+        },
+        results: outcome
+            .results
+            .iter()
+            .filter(|result| show_all || result.commits > 0)
+            .map(JsonResult::from)
+            .collect(),
+        totals: JsonTotals::from(outcome.totals),
+        errors: &outcome.errors,
+        advice: &outcome.advice,
+    };
+    serde_json::to_string(&envelope).map(|mut output| {
+        output.push('\n');
+        output
+    })
+}
+
+#[derive(Serialize)]
+struct JsonEnvelope<'a> {
+    schema_version: u32,
+    range: &'a DateRange,
+    author_mode: &'a AuthorMode,
+    filters: JsonFilters<'a>,
+    results: Vec<JsonResult<'a>>,
+    totals: JsonTotals,
+    errors: &'a [Diagnostic],
+    advice: &'a [Diagnostic],
+}
+
+#[derive(Serialize)]
+struct JsonFilters<'a> {
+    excluded_repositories: &'a [String],
+    excluded_extensions: &'a [String],
+}
+
+#[derive(Serialize)]
+struct JsonResult<'a> {
+    repo: &'a Path,
+    author: &'a Option<String>,
+    commits: u64,
+    files: u64,
+    insertions: u64,
+    deletions: u64,
+    changed_lines: u64,
+}
+
+impl<'a> From<&'a RepositoryStats> for JsonResult<'a> {
+    fn from(result: &'a RepositoryStats) -> Self {
+        Self {
+            repo: &result.repo,
+            author: &result.author,
+            commits: result.commits,
+            files: result.files,
+            insertions: result.insertions,
+            deletions: result.deletions,
+            changed_lines: result.changed_lines(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct JsonTotals {
+    active_projects: u64,
+    commits: u64,
+    files: u64,
+    insertions: u64,
+    deletions: u64,
+    changed_lines: u64,
+}
+
+impl From<Totals> for JsonTotals {
+    fn from(totals: Totals) -> Self {
+        Self {
+            active_projects: totals.active_projects,
+            commits: totals.commits,
+            files: totals.files,
+            insertions: totals.insertions,
+            deletions: totals.deletions,
+            changed_lines: totals.changed_lines(),
+        }
+    }
 }
 
 pub fn humanize(value: u64) -> String {
@@ -260,4 +400,12 @@ fn with_thousands_separators(value: u64) -> String {
         output.push(character);
     }
     output
+}
+
+fn escape_text(value: &str) -> String {
+    value
+        .replace('\\', "\\\\")
+        .replace('\t', "\\t")
+        .replace('\r', "\\r")
+        .replace('\n', "\\n")
 }

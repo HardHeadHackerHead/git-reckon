@@ -1,13 +1,16 @@
 use std::path::PathBuf;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+use serde::Serialize;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "mode", content = "pattern", rename_all = "snake_case")]
 pub enum AuthorMode {
     PerRepository,
     Pattern(String),
     All,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct RepositoryStats {
     pub repo: PathBuf,
     pub author: Option<String>,
@@ -23,7 +26,7 @@ impl RepositoryStats {
     }
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 pub struct Totals {
     pub active_projects: u64,
     pub commits: u64,

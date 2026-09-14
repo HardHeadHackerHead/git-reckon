@@ -37,12 +37,6 @@ pub fn discover_repositories(
     } else {
         for repository in repositories {
             let path = resolve_path(&root, repository)?;
-            if !is_repository(&path) {
-                return Err(DiscoveryError(format!(
-                    "repository {} does not contain a .git file or directory",
-                    path.display()
-                )));
-            }
             candidates.push(path);
         }
     }

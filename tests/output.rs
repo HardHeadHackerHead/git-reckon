@@ -1,8 +1,9 @@
 use std::path::{Path, PathBuf};
 
 use gitstats::cli::DateRange;
-use gitstats::model::{AuthorMode, RepositoryStats};
-use gitstats::output::{Report, humanize, render_csv, render_pretty};
+use gitstats::model::{AuthorMode, RepositoryStats, Totals};
+use gitstats::output::{Report, humanize, render_csv, render_json, render_pretty, render_text};
+use gitstats::runner::{Diagnostic, RunOutcome};
 
 fn results() -> Vec<RepositoryStats> {
     vec![
@@ -132,4 +133,62 @@ fn humanization_matches_python_thresholds_and_pluralization_inputs() {
     assert_eq!(humanize(12_345), "12.35k");
     assert_eq!(humanize(1_000_000), "1M");
     assert_eq!(humanize(1_250_000), "1.25M");
+}
+
+#[test]
+fn text_output_is_line_safe_and_keeps_totals_for_hidden_rows() {
+    let range = DateRange {
+        start: "start\tvalue".to_owned(),
+        end: "end\nvalue".to_owned(),
+    };
+    let mut results = results();
+    results[0].repo = PathBuf::from("repo\nname");
+    let output = render_text(&report(&range, &AuthorMode::All, &results));
+    assert_eq!(
+        output,
+        "RANGE\tstart\\tvalue\tend\\nvalue\n\
+RESULT\trepo\\nname\tperson@example.com\t2\t3\t12345\t5\t12350\n\
+TOTAL\t1\t2\t3\t12345\t5\t12350\n"
+    );
+}
+
+#[test]
+fn json_has_a_stable_envelope_with_errors_advice_and_derived_totals() {
+    let range = DateRange {
+        start: "2024-01-01".to_owned(),
+        end: "2024-02-01".to_owned(),
+    };
+    let results = results();
+    let outcome = RunOutcome {
+        totals: Totals::from_results(&results),
+        results,
+        errors: vec![Diagnostic {
+            repo: PathBuf::from("bad"),
+            message: "failed".to_owned(),
+        }],
+        advice: vec![Diagnostic {
+            repo: PathBuf::from("warn"),
+            message: "advice".to_owned(),
+        }],
+    };
+    let output = render_json(
+        &range,
+        &AuthorMode::Pattern("person@example.com".to_owned()),
+        &[],
+        &[],
+        false,
+        &outcome,
+    )
+    .unwrap();
+    let value: serde_json::Value = serde_json::from_str(&output).unwrap();
+
+    assert_eq!(value["schema_version"], 1);
+    assert_eq!(value["range"]["start"], "2024-01-01");
+    assert_eq!(value["author_mode"]["mode"], "pattern");
+    assert_eq!(value["author_mode"]["pattern"], "person@example.com");
+    assert_eq!(value["results"].as_array().unwrap().len(), 1);
+    assert_eq!(value["results"][0]["changed_lines"], 12_350);
+    assert_eq!(value["totals"]["active_projects"], 1);
+    assert_eq!(value["errors"][0]["repo"], "bad");
+    assert_eq!(value["advice"][0]["message"], "advice");
 }

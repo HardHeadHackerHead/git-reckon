@@ -149,3 +149,61 @@ fn hidden_json_alias_matches_explicit_json_format() {
     assert_eq!(explicit.stderr, alias.stderr);
     assert_eq!(explicit.status.code(), alias.status.code());
 }
+
+#[test]
+fn serial_and_parallel_collection_have_identical_order_totals_and_failures() {
+    let temp = tempfile::tempdir().unwrap();
+    for name in ["zeta", "alpha", "middle"] {
+        repository(temp.path(), name, true);
+    }
+    let serial = run(
+        temp.path(),
+        &[
+            "--all-authors",
+            "--show-all",
+            "--format",
+            "json",
+            "--jobs",
+            "1",
+            "zeta",
+            "missing",
+            "alpha",
+            "middle",
+        ],
+    );
+    let parallel = run(
+        temp.path(),
+        &[
+            "--all-authors",
+            "--show-all",
+            "--format",
+            "json",
+            "--jobs",
+            "4",
+            "zeta",
+            "missing",
+            "alpha",
+            "middle",
+        ],
+    );
+
+    assert_eq!(serial.status.code(), Some(1));
+    assert_eq!(parallel.status.code(), Some(1));
+    assert_eq!(serial.stdout, parallel.stdout);
+    assert_eq!(serial.stderr, parallel.stderr);
+    let value: serde_json::Value = serde_json::from_slice(&parallel.stdout).unwrap();
+    let names = value["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|result| {
+            Path::new(result["repo"].as_str().unwrap())
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(names, ["alpha", "middle", "zeta"]);
+    assert_eq!(value["totals"]["commits"], 3);
+}

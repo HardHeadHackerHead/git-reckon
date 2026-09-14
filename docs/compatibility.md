@@ -20,10 +20,14 @@ machine or workarounds for repaired tools.
   boundary for the next month.
 - `--start` and `--end` independently replace their month-derived boundary.
 - Start and end values remain Git date expressions.
+- Non-empty expressions use Git's permissive parser without a narrower
+  application-specific grammar.
 - A value without a clock is completed with `00:00:00`.
-- Selection uses commits reachable from `HEAD` with
+- Selection uses commits reachable from `HEAD` through
   `git rev-list --since-as-filter=<start> --before=<end> HEAD`.
 - Commits outside the requested range never enter the result.
+- Git's inclusive `--before` behavior is adjusted so adjacent ranges cannot
+  count an exact end-boundary commit twice.
 
 ## Author selection
 

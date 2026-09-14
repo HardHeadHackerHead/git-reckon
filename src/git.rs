@@ -1,6 +1,9 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
+use std::{io::Write, str, thread};
+
+use crate::model::RepositoryStats;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GitError {
@@ -111,6 +114,124 @@ pub fn select_revisions(
     Ok(stdout.lines().map(str::to_owned).collect())
 }
 
+pub fn collect_repository_stats(
+    repo: &Path,
+    result_name: PathBuf,
+    start: &str,
+    end: &str,
+    author: Option<&str>,
+    excluded_extensions: &[String],
+) -> Result<RepositoryStats, GitError> {
+    let revisions = select_revisions(repo, start, end, author)?;
+    let numstat = numstat_for_revisions(repo, &revisions, excluded_extensions)?;
+    Ok(RepositoryStats {
+        repo: result_name,
+        author: author.map(str::to_owned),
+        commits: revisions.len().try_into().map_err(|error| {
+            GitError::new(repo, format!("commit count cannot fit in u64: {error}"))
+        })?,
+        files: numstat.files,
+        insertions: numstat.insertions,
+        deletions: numstat.deletions,
+    })
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Numstat {
+    pub files: u64,
+    pub insertions: u64,
+    pub deletions: u64,
+}
+
+pub fn numstat_for_revisions(
+    repo: &Path,
+    revisions: &[String],
+    excluded_extensions: &[String],
+) -> Result<Numstat, GitError> {
+    if revisions.is_empty() {
+        return Ok(Numstat::default());
+    }
+
+    let mut command = Command::new("git");
+    command
+        .args(["show", "--pretty=tformat:", "--numstat", "--stdin"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .current_dir(repo);
+    if !excluded_extensions.is_empty() {
+        command.arg("--");
+        for extension in excluded_extensions {
+            command.arg(format!(":(exclude,icase,glob)**/*{extension}"));
+        }
+    }
+    let mut child = command
+        .spawn()
+        .map_err(|error| GitError::new(repo, format!("could not execute git show: {error}")))?;
+    let mut stdin = child
+        .stdin
+        .take()
+        .ok_or_else(|| GitError::new(repo, "could not open git show input"))?;
+    let input = format!("{}\n", revisions.join("\n"));
+    let writer = thread::spawn(move || stdin.write_all(input.as_bytes()));
+    let output = child
+        .wait_with_output()
+        .map_err(|error| GitError::new(repo, format!("could not read git show output: {error}")))?;
+    let write_result = writer
+        .join()
+        .map_err(|_| GitError::new(repo, "git show input writer panicked"))?;
+    if !output.status.success() {
+        return Err(command_failure(repo, "git show --numstat --stdin", &output));
+    }
+    write_result
+        .map_err(|error| GitError::new(repo, format!("could not write git show input: {error}")))?;
+    parse_numstat(repo, &output.stdout)
+}
+
+fn parse_numstat(repo: &Path, output: &[u8]) -> Result<Numstat, GitError> {
+    let output = str::from_utf8(output)
+        .map_err(|error| GitError::new(repo, format!("git returned non-UTF-8 numstat: {error}")))?;
+    let mut stats = Numstat::default();
+    for line in output.lines().filter(|line| !line.trim().is_empty()) {
+        let mut fields = line.splitn(3, '\t');
+        let Some(insertions) = fields.next() else {
+            continue;
+        };
+        let Some(deletions) = fields.next() else {
+            continue;
+        };
+        if fields.next().is_none() {
+            continue;
+        }
+        stats.files = checked_sum(repo, "file", stats.files, 1)?;
+        if let Some(value) = parse_numstat_count(repo, "insertion", insertions)? {
+            stats.insertions = checked_sum(repo, "insertion", stats.insertions, value)?;
+        }
+        if let Some(value) = parse_numstat_count(repo, "deletion", deletions)? {
+            stats.deletions = checked_sum(repo, "deletion", stats.deletions, value)?;
+        }
+    }
+    Ok(stats)
+}
+
+fn parse_numstat_count(repo: &Path, name: &str, value: &str) -> Result<Option<u64>, GitError> {
+    if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Ok(None);
+    }
+    value.parse::<u64>().map(Some).map_err(|error| {
+        GitError::new(
+            repo,
+            format!("{name} numstat value {value:?} cannot fit in u64: {error}"),
+        )
+    })
+}
+
+fn checked_sum(repo: &Path, name: &str, current: u64, value: u64) -> Result<u64, GitError> {
+    current
+        .checked_add(value)
+        .ok_or_else(|| GitError::new(repo, format!("{name} total exceeds u64")))
+}
+
 fn parse_git_date(repo: &Path, value: &str) -> Result<i64, GitError> {
     if value.trim().is_empty() {
         return Err(GitError::new(repo, "date expression cannot be empty"));
@@ -187,7 +308,7 @@ fn command_failure(repo: &Path, command: &str, output: &Output) -> GitError {
 mod tests {
     use std::path::Path;
 
-    use super::{at_midnight, parse_git_date};
+    use super::{at_midnight, parse_git_date, parse_numstat};
 
     #[test]
     fn completes_dates_without_a_clock() {
@@ -200,5 +321,21 @@ mod tests {
     fn accepts_git_native_named_dates() {
         assert!(parse_git_date(Path::new("."), "Friday").is_ok());
         assert!(parse_git_date(Path::new("."), "never").is_ok());
+    }
+
+    #[test]
+    fn rejects_decimal_numstat_values_larger_than_u64() {
+        for line in [
+            "18446744073709551616\t0\toverflow.txt\n",
+            "0\t18446744073709551616\toverflow.txt\n",
+        ] {
+            let error = parse_numstat(Path::new("repo"), line.as_bytes()).unwrap_err();
+            assert!(error.to_string().contains("cannot fit in u64"), "{error}");
+        }
+
+        let binary = parse_numstat(Path::new("repo"), b"-\t-\tbinary.dat\n").unwrap();
+        assert_eq!(binary.files, 1);
+        assert_eq!(binary.insertions, 0);
+        assert_eq!(binary.deletions, 0);
     }
 }

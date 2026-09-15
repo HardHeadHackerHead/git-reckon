@@ -27,6 +27,17 @@ fn missing_default_configuration_uses_working_directory_defaults() {
 }
 
 #[test]
+fn tsv_is_valid_in_configuration_and_the_cli_alias_overrides_it() {
+    let temp = tempfile::tempdir().unwrap();
+    fs::write(temp.path().join(".gitstats.toml"), "format = 'tsv'\n").unwrap();
+
+    let configured = load_settings(&parse(&[]), temp.path(), today()).unwrap();
+    assert_eq!(configured.output_format, OutputFormat::Tsv);
+    let overridden = load_settings(&parse(&["--json"]), temp.path(), today()).unwrap();
+    assert_eq!(overridden.output_format, OutputFormat::Json);
+}
+
+#[test]
 fn loads_relative_root_and_typed_values_from_default_file() {
     let temp = tempfile::tempdir().unwrap();
     fs::write(

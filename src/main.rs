@@ -4,7 +4,7 @@ use std::process::ExitCode;
 use clap::Parser;
 use gitstats::cli::{Cli, OutputFormat};
 use gitstats::config::load_settings;
-use gitstats::output::{Report, render_csv, render_json, render_pretty, render_text};
+use gitstats::output::{Report, render_csv, render_json, render_pretty, render_text, render_tsv};
 use gitstats::runner::{Diagnostic, collect};
 
 fn main() -> ExitCode {
@@ -61,6 +61,7 @@ fn main() -> ExitCode {
     let rendered = match format {
         OutputFormat::Pretty => render_pretty(&report, &current_dir),
         OutputFormat::Csv => render_csv(&report, &current_dir),
+        OutputFormat::Tsv => render_tsv(&report, &current_dir),
         OutputFormat::Text => render_text(&report),
         OutputFormat::Json => match render_json(
             &settings.range,

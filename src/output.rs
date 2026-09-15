@@ -73,20 +73,27 @@ pub fn render_pretty(report: &Report<'_>, current_dir: &Path) -> String {
 }
 
 pub fn render_csv(report: &Report<'_>, current_dir: &Path) -> String {
-    let mut output = format!("# range: {} to {}", report.range.start, report.range.end);
-    if !report.excluded_repos.is_empty() {
-        write!(output, "; excluded={}", report.excluded_repos.join(","))
-            .expect("writing to a String cannot fail");
-    }
-    if !report.excluded_extensions.is_empty() {
-        write!(
-            output,
-            "; excluded extensions={}",
-            report.excluded_extensions.join(",")
-        )
-        .expect("writing to a String cannot fail");
-    }
-    output.push_str("\nrepo,commits,files,insertions,deletions,changed_lines\n");
+    render_delimited(report, current_dir, ',')
+}
+
+pub fn render_tsv(report: &Report<'_>, current_dir: &Path) -> String {
+    render_delimited(report, current_dir, '\t')
+}
+
+fn render_delimited(report: &Report<'_>, current_dir: &Path, delimiter: char) -> String {
+    let mut output = String::new();
+    push_delimited_row(
+        &mut output,
+        &[
+            "repo",
+            "commits",
+            "files",
+            "insertions",
+            "deletions",
+            "changed_lines",
+        ],
+        delimiter,
+    );
 
     for result in report
         .results
@@ -94,35 +101,37 @@ pub fn render_csv(report: &Report<'_>, current_dir: &Path) -> String {
         .filter(|result| report.show_all || result.commits > 0)
     {
         let path = absolute_repo(&result.repo, current_dir);
-        push_csv_row(
+        push_delimited_row(
             &mut output,
             &[
-                path.to_string_lossy().into_owned(),
-                result.commits.to_string(),
-                result.files.to_string(),
-                result.insertions.to_string(),
-                result.deletions.to_string(),
-                result.changed_lines().to_string(),
+                path.to_string_lossy().as_ref(),
+                &result.commits.to_string(),
+                &result.files.to_string(),
+                &result.insertions.to_string(),
+                &result.deletions.to_string(),
+                &result.changed_lines().to_string(),
             ],
+            delimiter,
         );
     }
 
     if !report.results.is_empty() {
         let totals = Totals::from_results(report.results);
-        push_csv_row(
+        push_delimited_row(
             &mut output,
             &[
-                format!(
+                &format!(
                     "TOTAL ({} {} with changes)",
                     totals.active_projects,
                     pluralize(totals.active_projects, "project")
                 ),
-                totals.commits.to_string(),
-                totals.files.to_string(),
-                totals.insertions.to_string(),
-                totals.deletions.to_string(),
-                totals.changed_lines().to_string(),
+                &totals.commits.to_string(),
+                &totals.files.to_string(),
+                &totals.insertions.to_string(),
+                &totals.deletions.to_string(),
+                &totals.changed_lines().to_string(),
             ],
+            delimiter,
         );
     }
     output
@@ -356,12 +365,12 @@ fn absolute_repo(repo: &Path, current_dir: &Path) -> PathBuf {
     }
 }
 
-fn push_csv_row(output: &mut String, fields: &[String]) {
+fn push_delimited_row(output: &mut String, fields: &[&str], delimiter: char) {
     for (index, field) in fields.iter().enumerate() {
         if index > 0 {
-            output.push(',');
+            output.push(delimiter);
         }
-        if field.contains([',', '"', '\n', '\r']) {
+        if field.contains([delimiter, '"', '\n', '\r']) {
             output.push('"');
             output.push_str(&field.replace('"', "\"\""));
             output.push('"');

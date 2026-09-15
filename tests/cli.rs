@@ -107,9 +107,17 @@ fn csv_json_and_explicit_formats_do_not_conflict_silently() {
     assert!(Cli::try_parse_from(["gitstats", "--csv", "--json"]).is_err());
     assert!(Cli::try_parse_from(["gitstats", "--csv", "--format", "text"]).is_err());
     assert!(Cli::try_parse_from(["gitstats", "--json", "--format", "text"]).is_err());
+    assert!(Cli::try_parse_from(["gitstats", "--tsv", "--csv"]).is_err());
+    assert!(Cli::try_parse_from(["gitstats", "--tsv", "--json"]).is_err());
+    assert!(Cli::try_parse_from(["gitstats", "--tsv", "--format", "text"]).is_err());
     let csv = Cli::try_parse_from(["gitstats", "--csv"]).unwrap();
     assert_eq!(
         csv.validate(Path::new("."), today()).unwrap().output_format,
         OutputFormat::Csv
+    );
+    let tsv = Cli::try_parse_from(["gitstats", "--tsv"]).unwrap();
+    assert_eq!(
+        tsv.validate(Path::new("."), today()).unwrap().output_format,
+        OutputFormat::Tsv
     );
 }

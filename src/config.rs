@@ -104,6 +104,8 @@ pub fn load_settings(
         OutputFormat::Json
     } else if cli.csv {
         OutputFormat::Csv
+    } else if cli.tsv {
+        OutputFormat::Tsv
     } else {
         cli.format.or(config.format).unwrap_or_default()
     };

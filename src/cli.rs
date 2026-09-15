@@ -17,6 +17,7 @@ pub enum OutputFormat {
     Pretty,
     Json,
     Csv,
+    Tsv,
 }
 
 #[derive(Debug, Clone, Parser)]
@@ -83,15 +84,19 @@ pub struct Cli {
     pub show_all: bool,
 
     /// Select the output format.
-    #[arg(long, value_enum, conflicts_with_all = ["csv", "json"])]
+    #[arg(long, value_enum, conflicts_with_all = ["csv", "tsv", "json"])]
     pub format: Option<OutputFormat>,
 
     /// Print Python-compatible CSV output.
-    #[arg(long, conflicts_with_all = ["format", "json"])]
+    #[arg(long, conflicts_with_all = ["format", "tsv", "json"])]
     pub csv: bool,
 
+    /// Print tab-separated output.
+    #[arg(long, conflicts_with_all = ["format", "csv", "json"])]
+    pub tsv: bool,
+
     /// Print JSON output.
-    #[arg(long, hide = true, conflicts_with_all = ["format", "csv"])]
+    #[arg(long, conflicts_with_all = ["format", "csv", "tsv"])]
     pub json: bool,
 
     /// Maximum repositories to process concurrently.
@@ -161,6 +166,8 @@ impl Cli {
             OutputFormat::Json
         } else if self.csv {
             OutputFormat::Csv
+        } else if self.tsv {
+            OutputFormat::Tsv
         } else {
             self.format.unwrap_or_default()
         };

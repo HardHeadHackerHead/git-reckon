@@ -2,7 +2,9 @@ use std::path::{Path, PathBuf};
 
 use gitstats::cli::DateRange;
 use gitstats::model::{AuthorMode, RepositoryStats, Totals};
-use gitstats::output::{Report, humanize, render_csv, render_json, render_pretty, render_text};
+use gitstats::output::{
+    Report, humanize, render_csv, render_json, render_pretty, render_text, render_tsv,
+};
 use gitstats::runner::{Diagnostic, RunOutcome};
 
 fn results() -> Vec<RepositoryStats> {
@@ -107,10 +109,31 @@ fn csv_uses_absolute_paths_escaping_and_a_synthetic_total() {
 
     assert_eq!(
         output,
-        "# range: 2024-01-01 to 2024-02-01; excluded=archive/*; excluded extensions=.json\n\
-repo,commits,files,insertions,deletions,changed_lines\n\
+        "repo,commits,files,insertions,deletions,changed_lines\n\
 \"/work/name,with\"\"quote\",2,3,12345,5,12350\n\
 TOTAL (1 project with changes),2,3,12345,5,12350\n"
+    );
+    assert!(!output.starts_with('#'));
+}
+
+#[test]
+fn tsv_uses_tabs_and_quotes_only_fields_that_need_it() {
+    let range = DateRange {
+        start: "2024-01-01".to_owned(),
+        end: "2024-02-01".to_owned(),
+    };
+    let mut results = results();
+    results[0].repo = PathBuf::from("name\twith\"quote");
+    let output = render_tsv(
+        &report(&range, &AuthorMode::All, &results),
+        Path::new("/work"),
+    );
+
+    assert_eq!(
+        output,
+        "repo\tcommits\tfiles\tinsertions\tdeletions\tchanged_lines\n\
+\"/work/name\twith\"\"quote\"\t2\t3\t12345\t5\t12350\n\
+TOTAL (1 project with changes)\t2\t3\t12345\t5\t12350\n"
     );
 }
 
@@ -123,6 +146,7 @@ fn empty_results_have_headers_without_a_total() {
     let report = report(&range, &AuthorMode::All, &[]);
     assert!(!render_pretty(&report, Path::new("/")).contains("Total"));
     assert!(!render_csv(&report, Path::new("/")).contains("TOTAL"));
+    assert!(!render_tsv(&report, Path::new("/")).contains("TOTAL"));
 }
 
 #[test]

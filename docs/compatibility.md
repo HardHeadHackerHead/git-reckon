@@ -11,7 +11,8 @@ machine or workarounds for repaired tools.
 - Repository policy comes from CLI arguments or `.gitstats.toml`.
 - There is no `--cutoff` option. That option compensated for an old Maw bug
   which gave current commits an epoch date.
-- The Rust CLI adds stable text and JSON formats. CSV remains available.
+- The Rust CLI adds stable text, JSON, and TSV formats. CSV remains available.
+- CSV starts with its field header. It omits the Python script's metadata comment.
 
 ## Date selection
 

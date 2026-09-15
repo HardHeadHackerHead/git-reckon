@@ -106,20 +106,23 @@ Totals always include every successful repository. An active project has at leas
 ## Output
 
 `auto` selects a table on a terminal and concise text through a pipe.
-Explicit formats are `pretty`, `text`, `json`, and `csv`.
+Explicit formats are `pretty`, `text`, `json`, `csv`, and `tsv`.
 
 ```console
 gitstats --format pretty
 gitstats --format text | sed -n '1,5p'
 gitstats --format json | jq '.totals'
 gitstats --format csv > monthly-stats.csv
+gitstats --format tsv > monthly-stats.tsv
 ```
 
 Text output uses escaped, tab-separated records named `RANGE`, `RESULT`, and `TOTAL`.
 JSON uses a versioned object envelope. It includes results, totals, filters, errors, and advice.
-CSV preserves the former script header and synthetic `TOTAL` row.
+CSV and TSV start with a standard header row.
+They end with a synthetic `TOTAL` row when at least one repository succeeds.
+This makes their output ready for parsers without removing a metadata comment first.
 
-`--csv` remains an alias for `--format csv`. A hidden `--json` alias supports existing automation.
+`--csv`, `--tsv`, and `--json` are visible aliases for their matching formats.
 
 Repository failures go to stderr. Successful results still go to stdout.
 Any repository failure returns status 1. Configuration and discovery errors return status 2.
@@ -127,7 +130,8 @@ Empty discovery is a successful report with zero totals.
 
 ## Parallel collection
 
-Independent repositories run concurrently. The default uses available parallelism, capped at eight workers.
+Git work runs concurrently across repositories and large revision sets.
+The default uses available parallelism, capped at eight workers.
 Use `--jobs 1` for serial execution. Output order and totals remain deterministic for every job count.
 
 ## Monthly report workflow
@@ -143,7 +147,8 @@ The executable needs no machine-specific source directory.
 
 ## Migration from `combined_range_stats.py`
 
-The Rust tool retains revision, author, numstat, visibility, total, and CSV behavior.
+The Rust tool retains revision, author, numstat, visibility, and total behavior.
+CSV no longer includes the Python script's leading metadata comment.
 It removes the fixed `/home/bob/src` root and the built-in nested repository list.
 Configure those choices locally when they are still useful.
 

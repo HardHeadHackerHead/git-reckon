@@ -38,7 +38,8 @@ gitstats --no-config --root /home/bob/src --format csv --all-authors \
   --start 2026-09-01 --end 2026-10-01 gitstats maw rite
 ```
 
-`diff -u` produced no output. Both tools reported these exact rows:
+At that snapshot, before the clean CSV change, `diff -u` produced no output.
+Both tools reported these exact data rows:
 
 ```csv
 repo,commits,files,insertions,deletions,changed_lines
@@ -51,7 +52,7 @@ TOTAL (3 projects with changes),20,137,8143,1107,9250
 The same comparison passed with `--exclude-extension json`.
 That live selection contained no matching JSON changes, so its totals stayed unchanged.
 
-## Parallel parity and benchmark
+## Initial parallel parity and benchmark
 
 Serial and eight-worker release runs scanned the direct repositories below `/home/bob/src`.
 Both runs used all authors and the same September 2026 range.
@@ -64,6 +65,21 @@ A separate reviewer reproduced parity after live history changed.
 That run took 4.029 seconds serially and 2.864 seconds with eight workers.
 
 These timings measure one mutable workstation snapshot. They are evidence, not a permanent performance guarantee.
+
+## Accelerated benchmark
+
+The follow-up profile used ten stable repositories and the same September range.
+It selected all authors and included hidden zero-commit rows.
+Five release runs followed one warm-up run for each job count.
+
+Before revision-level parallelism, the mean was 3.545 seconds with one job.
+The mean was 3.312 seconds with eight jobs.
+After the change, the means were 3.491 seconds and 0.723 seconds.
+The default eight-job run used 78.2 percent less wall time, which is a 4.58 times speedup.
+
+The before and after JSON reports matched byte-for-byte.
+Independent review also matched serial and parallel results on a 1,100-commit repository.
+That probe improved from 0.627 seconds to 0.135 seconds.
 
 ## Intentional differences
 

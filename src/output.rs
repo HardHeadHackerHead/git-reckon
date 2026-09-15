@@ -2,6 +2,7 @@ use std::fmt::Write;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
+use unicode_width::UnicodeWidthStr;
 
 use crate::cli::DateRange;
 use crate::model::{AuthorMode, RepositoryStats, Totals};
@@ -18,6 +19,10 @@ pub struct Report<'a> {
 }
 
 pub fn render_pretty(report: &Report<'_>, current_dir: &Path) -> String {
+    render_pretty_styled(report, current_dir, false)
+}
+
+pub fn render_pretty_styled(report: &Report<'_>, current_dir: &Path, use_color: bool) -> String {
     let visible = report
         .results
         .iter()
@@ -42,16 +47,26 @@ pub fn render_pretty(report: &Report<'_>, current_dir: &Path) -> String {
         ]
     }));
 
-    let mut output = String::from("Repository Stats\n");
-    output.push_str(&render_table(&rows));
-    writeln!(output, "Range: {}", filter_summary(report)).expect("writing to a String cannot fail");
+    let mut output = format!("{}\n", styled("Git activity", "1;36", use_color));
+    output.push_str(&render_pretty_table(&rows, use_color));
+    writeln!(
+        output,
+        "{}",
+        styled(
+            &format!("Range  {}", filter_summary(report)),
+            "2",
+            use_color
+        )
+    )
+    .expect("writing to a String cannot fail");
 
     if !report.results.is_empty() {
         let totals = Totals::from_results(report.results);
-        writeln!(output, "\nTotal").expect("writing to a String cannot fail");
+        writeln!(output, "\n{}", styled("Summary", "1", use_color))
+            .expect("writing to a String cannot fail");
         writeln!(
             output,
-            "{} {}. {} {}. {} changed lines.",
+            "  {} {}  ·  {} {}  ·  {} changed lines",
             totals.active_projects,
             pluralize(totals.active_projects, "project"),
             humanize(totals.commits),
@@ -61,9 +76,17 @@ pub fn render_pretty(report: &Report<'_>, current_dir: &Path) -> String {
         .expect("writing to a String cannot fail");
         writeln!(
             output,
-            "+{} / -{} in {} {}",
-            humanize(totals.insertions),
-            humanize(totals.deletions),
+            "  {}  ·  {}  ·  {} {}",
+            styled(
+                &format!("+{} insertions", humanize(totals.insertions)),
+                "32",
+                use_color,
+            ),
+            styled(
+                &format!("-{} deletions", humanize(totals.deletions)),
+                "31",
+                use_color,
+            ),
             humanize(totals.files),
             pluralize(totals.files, "file"),
         )
@@ -308,40 +331,78 @@ fn filter_summary(report: &Report<'_>) -> String {
     summary
 }
 
-fn render_table(rows: &[Vec<String>]) -> String {
+fn render_pretty_table(rows: &[Vec<String>], use_color: bool) -> String {
     let widths = (0..rows[0].len())
         .map(|column| {
             rows.iter()
-                .map(|row| row[column].chars().count())
+                .map(|row| UnicodeWidthStr::width(row[column].as_str()))
                 .max()
                 .unwrap()
         })
         .collect::<Vec<_>>();
     let mut output = String::new();
+    push_border(&mut output, &widths, '╭', '┬', '╮', use_color);
     for (index, row) in rows.iter().enumerate() {
+        output.push_str(&styled("│", "2", use_color));
         for (column, value) in row.iter().enumerate() {
-            if column > 0 {
-                output.push_str(" | ");
-            }
-            if column == 0 {
-                write!(output, "{value:<width$}", width = widths[column])
-                    .expect("writing to a String cannot fail");
+            let padded = pad_cell(value, widths[column], column == 0);
+            let style = if index == 0 {
+                "1"
             } else {
-                write!(output, "{value:>width$}", width = widths[column])
-                    .expect("writing to a String cannot fail");
-            }
+                match column {
+                    0 => "36",
+                    3 => "32",
+                    4 => "31",
+                    5 => "1",
+                    _ => "",
+                }
+            };
+            output.push_str(&styled(&padded, style, use_color));
+            output.push_str(&styled("│", "2", use_color));
         }
         output.push('\n');
         if index == 0 {
-            let separator = widths
-                .iter()
-                .map(|width| "-".repeat(*width))
-                .collect::<Vec<_>>()
-                .join("-+-");
-            writeln!(output, "{separator}").expect("writing to a String cannot fail");
+            push_border(&mut output, &widths, '├', '┼', '┤', use_color);
         }
     }
+    push_border(&mut output, &widths, '╰', '┴', '╯', use_color);
     output
+}
+
+fn pad_cell(value: &str, width: usize, left_aligned: bool) -> String {
+    let padding = " ".repeat(width.saturating_sub(UnicodeWidthStr::width(value)));
+    if left_aligned {
+        format!(" {value}{padding} ")
+    } else {
+        format!(" {padding}{value} ")
+    }
+}
+
+fn push_border(
+    output: &mut String,
+    widths: &[usize],
+    left: char,
+    middle: char,
+    right: char,
+    use_color: bool,
+) {
+    let border = format!(
+        "{left}{}{right}\n",
+        widths
+            .iter()
+            .map(|width| "─".repeat(width + 2))
+            .collect::<Vec<_>>()
+            .join(&middle.to_string())
+    );
+    output.push_str(&styled(&border, "2", use_color));
+}
+
+fn styled(value: &str, code: &str, use_color: bool) -> String {
+    if use_color && !code.is_empty() {
+        format!("\x1b[{code}m{value}\x1b[0m")
+    } else {
+        value.to_owned()
+    }
 }
 
 fn display_repo(repo: &Path, current_dir: &Path) -> String {

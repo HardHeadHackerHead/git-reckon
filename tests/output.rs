@@ -3,7 +3,8 @@ use std::path::{Path, PathBuf};
 use gitstats::cli::DateRange;
 use gitstats::model::{AuthorMode, RepositoryStats, Totals};
 use gitstats::output::{
-    Report, humanize, render_csv, render_json, render_pretty, render_text, render_tsv,
+    Report, humanize, render_csv, render_json, render_pretty, render_pretty_styled, render_text,
+    render_tsv,
 };
 use gitstats::runner::{Diagnostic, RunOutcome};
 
@@ -59,17 +60,75 @@ fn pretty_output_hides_zero_commits_but_totals_include_every_result() {
 
     assert_eq!(
         output,
-        "Repository Stats\n\
-Project | Commits | Files | Insertions | Deletions | Changed lines\n\
---------+---------+-------+------------+-----------+--------------\n\
-alpha   |       2 |     3 |    +12.35k |        -5 |        12.35k\n\
-Range: 2024-01-01 to 2024-02-01; author=per-repo user.email; excluded=archive/*; excluded extensions=.json\n\
+        "Git activity\n\
+╭─────────┬─────────┬───────┬────────────┬───────────┬───────────────╮\n\
+│ Project │ Commits │ Files │ Insertions │ Deletions │ Changed lines │\n\
+├─────────┼─────────┼───────┼────────────┼───────────┼───────────────┤\n\
+│ alpha   │       2 │     3 │    +12.35k │        -5 │        12.35k │\n\
+╰─────────┴─────────┴───────┴────────────┴───────────┴───────────────╯\n\
+Range  2024-01-01 to 2024-02-01; author=per-repo user.email; excluded=archive/*; excluded extensions=.json\n\
 \n\
-Total\n\
-1 project. 2 commits. 12.35k changed lines.\n\
-+12.35k / -5 in 3 files\n"
+Summary\n\
+\x20\x201 project  ·  2 commits  ·  12.35k changed lines\n\
+\x20\x20+12.35k insertions  ·  -5 deletions  ·  3 files\n"
     );
     assert!(!output.contains("zero"));
+}
+
+#[test]
+fn terminal_pretty_output_adds_color_without_changing_content() {
+    let range = DateRange {
+        start: "start".to_owned(),
+        end: "end".to_owned(),
+    };
+    let results = results();
+    let report = report(&range, &AuthorMode::All, &results);
+    let plain = render_pretty_styled(&report, Path::new("/work"), false);
+    let colored = render_pretty_styled(&report, Path::new("/work"), true);
+
+    assert!(colored.contains("\x1b[1;36mGit activity\x1b[0m"));
+    assert_eq!(strip_ansi(&colored), plain);
+}
+
+#[test]
+fn pretty_columns_use_terminal_width_for_unicode_names() {
+    let range = DateRange {
+        start: "start".to_owned(),
+        end: "end".to_owned(),
+    };
+    let mut results = results();
+    results[0].repo = PathBuf::from("/work/项目");
+    results[1].repo = PathBuf::from("/work/e\u{301}");
+    let mut report = report(&range, &AuthorMode::All, &results);
+    report.show_all = true;
+    let output = render_pretty(&report, Path::new("/work"));
+    let table_lines = output.lines().skip(1).take(6).collect::<Vec<_>>();
+
+    let widths = table_lines
+        .iter()
+        .map(|line| unicode_width::UnicodeWidthStr::width(*line))
+        .collect::<Vec<_>>();
+    assert!(
+        widths.windows(2).all(|pair| pair[0] == pair[1]),
+        "{widths:?}"
+    );
+}
+
+fn strip_ansi(value: &str) -> String {
+    let mut output = String::new();
+    let mut characters = value.chars();
+    while let Some(character) = characters.next() {
+        if character == '\x1b' {
+            for character in characters.by_ref() {
+                if character == 'm' {
+                    break;
+                }
+            }
+        } else {
+            output.push(character);
+        }
+    }
+    output
 }
 
 #[test]

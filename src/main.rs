@@ -2,12 +2,12 @@ use std::io::{self, IsTerminal, Write};
 use std::process::ExitCode;
 
 use clap::Parser;
-use gitstats::cli::{Cli, OutputFormat};
-use gitstats::config::load_settings;
-use gitstats::output::{
+use git_reckon::cli::{Cli, OutputFormat};
+use git_reckon::config::load_settings;
+use git_reckon::output::{
     Report, render_csv, render_json, render_pretty_styled, render_text, render_tsv,
 };
-use gitstats::runner::{Diagnostic, collect};
+use git_reckon::runner::{Diagnostic, collect};
 
 fn main() -> ExitCode {
     let cli = Cli::parse();

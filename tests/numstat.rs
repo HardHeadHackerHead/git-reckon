@@ -2,8 +2,8 @@ mod support;
 
 use std::path::PathBuf;
 
-use gitstats::git::{collect_repository_stats, numstat_for_revisions, select_revisions};
-use gitstats::model::{RepositoryStats, Totals};
+use git_reckon::git::{collect_repository_stats, numstat_for_revisions, select_revisions};
+use git_reckon::model::{RepositoryStats, Totals};
 use support::GitFixture;
 
 #[test]

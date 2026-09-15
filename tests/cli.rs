@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 
 use chrono::NaiveDate;
 use clap::Parser;
-use gitstats::cli::{Cli, DateRange, OutputFormat, normalize_extension, resolve_date_range};
-use gitstats::model::AuthorMode;
+use git_reckon::cli::{Cli, DateRange, OutputFormat, normalize_extension, resolve_date_range};
+use git_reckon::model::AuthorMode;
 
 fn today() -> NaiveDate {
     NaiveDate::from_ymd_opt(2024, 2, 15).unwrap()
@@ -13,7 +13,7 @@ fn today() -> NaiveDate {
 #[test]
 fn parses_the_complete_cli_surface() {
     let cli = Cli::try_parse_from([
-        "gitstats",
+        "git-reckon",
         "--root",
         "work",
         "--config",
@@ -54,7 +54,7 @@ fn parses_the_complete_cli_surface() {
 
 #[test]
 fn defaults_to_the_current_directory_and_current_month() {
-    let cli = Cli::try_parse_from(["gitstats"]).unwrap();
+    let cli = Cli::try_parse_from(["git-reckon"]).unwrap();
     let validated = cli.validate(Path::new("/tmp/project"), today()).unwrap();
 
     assert_eq!(validated.root, PathBuf::from("/tmp/project"));
@@ -94,28 +94,28 @@ fn rejects_invalid_months_extensions_and_conflicts() {
     assert!(normalize_extension(".").is_err());
     assert!(normalize_extension("../json").is_err());
     assert_eq!(normalize_extension(".tar.GZ").unwrap(), ".tar.gz");
-    let empty_author = Cli::try_parse_from(["gitstats", "--author", "   "]).unwrap();
+    let empty_author = Cli::try_parse_from(["git-reckon", "--author", "   "]).unwrap();
     assert!(empty_author.validate(Path::new("."), today()).is_err());
-    assert!(Cli::try_parse_from(["gitstats", "--author", "a", "--all-authors"]).is_err());
-    assert!(Cli::try_parse_from(["gitstats", "--config", "a", "--no-config"]).is_err());
-    assert!(Cli::try_parse_from(["gitstats", "--cutoff", "2024-01-01"]).is_err());
-    assert!(Cli::try_parse_from(["gitstats", "--jobs", "0"]).is_err());
+    assert!(Cli::try_parse_from(["git-reckon", "--author", "a", "--all-authors"]).is_err());
+    assert!(Cli::try_parse_from(["git-reckon", "--config", "a", "--no-config"]).is_err());
+    assert!(Cli::try_parse_from(["git-reckon", "--cutoff", "2024-01-01"]).is_err());
+    assert!(Cli::try_parse_from(["git-reckon", "--jobs", "0"]).is_err());
 }
 
 #[test]
 fn csv_json_and_explicit_formats_do_not_conflict_silently() {
-    assert!(Cli::try_parse_from(["gitstats", "--csv", "--json"]).is_err());
-    assert!(Cli::try_parse_from(["gitstats", "--csv", "--format", "text"]).is_err());
-    assert!(Cli::try_parse_from(["gitstats", "--json", "--format", "text"]).is_err());
-    assert!(Cli::try_parse_from(["gitstats", "--tsv", "--csv"]).is_err());
-    assert!(Cli::try_parse_from(["gitstats", "--tsv", "--json"]).is_err());
-    assert!(Cli::try_parse_from(["gitstats", "--tsv", "--format", "text"]).is_err());
-    let csv = Cli::try_parse_from(["gitstats", "--csv"]).unwrap();
+    assert!(Cli::try_parse_from(["git-reckon", "--csv", "--json"]).is_err());
+    assert!(Cli::try_parse_from(["git-reckon", "--csv", "--format", "text"]).is_err());
+    assert!(Cli::try_parse_from(["git-reckon", "--json", "--format", "text"]).is_err());
+    assert!(Cli::try_parse_from(["git-reckon", "--tsv", "--csv"]).is_err());
+    assert!(Cli::try_parse_from(["git-reckon", "--tsv", "--json"]).is_err());
+    assert!(Cli::try_parse_from(["git-reckon", "--tsv", "--format", "text"]).is_err());
+    let csv = Cli::try_parse_from(["git-reckon", "--csv"]).unwrap();
     assert_eq!(
         csv.validate(Path::new("."), today()).unwrap().output_format,
         OutputFormat::Csv
     );
-    let tsv = Cli::try_parse_from(["gitstats", "--tsv"]).unwrap();
+    let tsv = Cli::try_parse_from(["git-reckon", "--tsv"]).unwrap();
     assert_eq!(
         tsv.validate(Path::new("."), today()).unwrap().output_format,
         OutputFormat::Tsv

@@ -1,6 +1,6 @@
 # Compatibility contract
 
-`gitstats` retains the useful statistics behavior of
+`git-reckon` retains the useful statistics behavior of
 `combined_range_stats.py`. It does not retain assumptions that belong to one
 machine or workarounds for repaired tools.
 
@@ -8,7 +8,7 @@ machine or workarounds for repaired tools.
 
 - The process working directory is the default repository root.
 - The executable contains no repository paths, include patterns, or exclusions.
-- Repository policy comes from CLI arguments or `.gitstats.toml`.
+- Repository policy comes from CLI arguments or `.git-reckon.toml`.
 - There is no `--cutoff` option. That option compensated for an old Maw bug
   which gave current commits an epoch date.
 - The Rust CLI adds stable text, JSON, and TSV formats. CSV remains available.
@@ -42,7 +42,7 @@ machine or workarounds for repaired tools.
 ## Repository selection
 
 - The runtime root defaults to the process working directory.
-- An explicit root may come from the CLI or `.gitstats.toml`.
+- An explicit root may come from the CLI or `.git-reckon.toml`.
 - When the root is a Git repository, default discovery selects that repository.
 - Otherwise, default discovery selects direct child Git repositories.
 - Nested repositories require explicit CLI or configuration include patterns.
@@ -79,7 +79,8 @@ machine or workarounds for repaired tools.
 
 ## Configuration precedence
 
-- Missing `.gitstats.toml` in the working directory is not an error.
+- Missing `.git-reckon.toml` in the working directory is not an error.
+- Legacy `.gitstats.toml` remains a fallback when the renamed file is absent.
 - `--config` selects an explicit file. `--no-config` disables loading.
 - CLI scalar values override configured scalar values.
 - Repeatable CLI include and exclude lists extend configured lists.

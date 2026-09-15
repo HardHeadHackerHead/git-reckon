@@ -222,7 +222,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "gitstats"
+name = "git-reckon"
 version = "0.1.0"
 dependencies = [
  "chrono",

@@ -54,7 +54,7 @@ fn repository(root: &Path, name: &str, configure_email: bool) {
 }
 
 fn run(root: &Path, extra: &[&str]) -> Output {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_gitstats"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_git-reckon"));
     command.args([
         "--no-config",
         "--root",
@@ -65,6 +65,27 @@ fn run(root: &Path, extra: &[&str]) -> Output {
         "2024-02-01",
     ]);
     command.args(extra).output().unwrap()
+}
+
+#[test]
+fn git_discovers_the_renamed_binary_as_a_subcommand() {
+    let binary = Path::new(env!("CARGO_BIN_EXE_git-reckon"));
+    let binary_dir = binary.parent().unwrap();
+    let path = std::env::join_paths(std::iter::once(binary_dir.to_path_buf()).chain(
+        std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
+    ))
+    .unwrap();
+    let output = Command::new("git")
+        .args(["reckon", "--version"])
+        .env("PATH", path)
+        .output()
+        .unwrap();
+
+    assert!(output.status.success());
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        "git-reckon 0.1.0\n"
+    );
 }
 
 #[test]
@@ -140,7 +161,7 @@ fn empty_discovery_is_distinct_from_total_failure() {
 }
 
 #[test]
-fn hidden_json_alias_matches_explicit_json_format() {
+fn json_alias_matches_explicit_json_format() {
     let temp = tempfile::tempdir().unwrap();
     repository(temp.path(), "repo", true);
     let explicit = run(temp.path(), &["--all-authors", "--format", "json"]);

@@ -1,10 +1,11 @@
-# gitstats
+# git-reckon
 
-`gitstats` reports commit and changed-line statistics across Git repositories.
+`git-reckon` reports commit and changed-line statistics across Git repositories.
 It is a standalone Rust CLI. It does not require Python.
+Git discovers the executable as a subcommand, so `git-reckon` and `git reckon` are equivalent.
 
 The current directory is the default root. The binary contains no repository policy.
-Paths, include rules, and exclusions come from CLI options or `.gitstats.toml`.
+Paths, include rules, and exclusions come from CLI options or `.git-reckon.toml`.
 
 ## Install
 
@@ -12,24 +13,26 @@ Install the current checkout:
 
 ```console
 just install
-gitstats --help
+git reckon --help
 ```
+
+The install recipe removes the former Cargo-installed `gitstats` executable after a successful upgrade.
 
 Run inside one repository:
 
 ```console
 cd /path/to/project
-gitstats
+git reckon
 ```
 
 Run inside a directory of repositories:
 
 ```console
 cd /path/to/projects
-gitstats --all-authors
+git reckon --all-authors
 ```
 
-If the root is a repository, `gitstats` selects that repository. Otherwise, it scans direct child directories.
+If the root is a repository, `git-reckon` selects that repository. Otherwise, it scans direct child directories.
 Both `.git` files and `.git` directories identify repositories.
 
 ## Repository selection
@@ -37,21 +40,22 @@ Both `.git` files and `.git` directories identify repositories.
 Positional repository paths replace automatic discovery. Relative paths resolve below the selected root.
 
 ```console
-gitstats --root /path/to/projects api web
-gitstats --root /path/to/projects ~/work/external-repo
+git reckon --root /path/to/projects api web
+git reckon --root /path/to/projects ~/work/external-repo
 ```
 
 Nested repositories require explicit include globs. Include and exclusion options can repeat.
 
 ```console
-gitstats --include 'teams/*' --include 'plugins/*' --exclude-repo 'archive/*'
+git reckon --include 'teams/*' --include 'plugins/*' --exclude-repo 'archive/*'
 ```
 
 Selection is sorted and deduplicated before Git runs. Exclusions match normalized paths and glob patterns.
 
 ## Configuration
 
-`gitstats` loads `.gitstats.toml` only from the process working directory by default.
+`git-reckon` loads `.git-reckon.toml` only from the process working directory by default.
+It falls back to `.gitstats.toml` to preserve existing local configurations.
 Use `--config PATH` for another file. Use `--no-config` to disable configuration.
 
 ```toml
@@ -81,8 +85,8 @@ Available scalar fields also include `start`, `end`, and `author`.
 The range starts at the first day. It ends before the first day of the next month.
 
 ```console
-gitstats --month 2026-09
-gitstats --start '2 weeks ago' --end today
+git reckon --month 2026-09
+git reckon --start '2 weeks ago' --end today
 ```
 
 `--start` and `--end` independently replace month boundaries. Nonempty values use Git's date parser.
@@ -97,7 +101,7 @@ Extension exclusions remove matching file and line counts. They do not remove co
 Matching is case-insensitive and supports compound suffixes.
 
 ```console
-gitstats --exclude-extension json --exclude-extension generated.rs
+git reckon --exclude-extension json --exclude-extension generated.rs
 ```
 
 Output hides repositories with zero selected commits by default. `--show-all` displays them.
@@ -109,11 +113,11 @@ Totals always include every successful repository. An active project has at leas
 Explicit formats are `pretty`, `text`, `json`, `csv`, and `tsv`.
 
 ```console
-gitstats --format pretty
-gitstats --format text | sed -n '1,5p'
-gitstats --format json | jq '.totals'
-gitstats --format csv > monthly-stats.csv
-gitstats --format tsv > monthly-stats.tsv
+git reckon --format pretty
+git reckon --format text | sed -n '1,5p'
+git reckon --format json | jq '.totals'
+git reckon --format csv > monthly-stats.csv
+git reckon --format tsv > monthly-stats.tsv
 ```
 
 Text output uses escaped, tab-separated records named `RANGE`, `RESULT`, and `TOTAL`.
@@ -139,10 +143,10 @@ Use `--jobs 1` for serial execution. Output order and totals remain deterministi
 Run the command from the repository collection root:
 
 ```console
-gitstats --month 2026-09 --all-authors --format csv > stats-2026-09.csv
+git reckon --month 2026-09 --all-authors --format csv > stats-2026-09.csv
 ```
 
-Put local nested paths and exclusions in that root's `.gitstats.toml`.
+Put local nested paths and exclusions in that root's `.git-reckon.toml`.
 The executable needs no machine-specific source directory.
 
 ## Migration from `combined_range_stats.py`

@@ -1,4 +1,4 @@
-# gitstats
+# git-reckon
 
 Project type: cli
 Tools: `bones`, `maw`, `seal`, `rite`, `vessel`

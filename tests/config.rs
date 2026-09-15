@@ -3,16 +3,16 @@ use std::path::{Path, PathBuf};
 
 use chrono::NaiveDate;
 use clap::Parser;
-use gitstats::cli::{Cli, OutputFormat};
-use gitstats::config::load_settings;
-use gitstats::model::AuthorMode;
+use git_reckon::cli::{Cli, OutputFormat};
+use git_reckon::config::load_settings;
+use git_reckon::model::AuthorMode;
 
 fn today() -> NaiveDate {
     NaiveDate::from_ymd_opt(2024, 2, 15).unwrap()
 }
 
 fn parse(args: &[&str]) -> Cli {
-    Cli::try_parse_from(std::iter::once("gitstats").chain(args.iter().copied())).unwrap()
+    Cli::try_parse_from(std::iter::once("git-reckon").chain(args.iter().copied())).unwrap()
 }
 
 #[test]
@@ -27,9 +27,30 @@ fn missing_default_configuration_uses_working_directory_defaults() {
 }
 
 #[test]
+fn loads_legacy_config_but_prefers_the_renamed_file() {
+    let temp = tempfile::tempdir().unwrap();
+    fs::write(temp.path().join(".gitstats.toml"), "format = 'csv'\n").unwrap();
+
+    let legacy = load_settings(&parse(&[]), temp.path(), today()).unwrap();
+    assert_eq!(legacy.output_format, OutputFormat::Csv);
+    assert_eq!(
+        legacy.config_path.as_deref(),
+        Some(temp.path().join(".gitstats.toml").as_path())
+    );
+
+    fs::write(temp.path().join(".git-reckon.toml"), "format = 'tsv'\n").unwrap();
+    let renamed = load_settings(&parse(&[]), temp.path(), today()).unwrap();
+    assert_eq!(renamed.output_format, OutputFormat::Tsv);
+    assert_eq!(
+        renamed.config_path.as_deref(),
+        Some(temp.path().join(".git-reckon.toml").as_path())
+    );
+}
+
+#[test]
 fn tsv_is_valid_in_configuration_and_the_cli_alias_overrides_it() {
     let temp = tempfile::tempdir().unwrap();
-    fs::write(temp.path().join(".gitstats.toml"), "format = 'tsv'\n").unwrap();
+    fs::write(temp.path().join(".git-reckon.toml"), "format = 'tsv'\n").unwrap();
 
     let configured = load_settings(&parse(&[]), temp.path(), today()).unwrap();
     assert_eq!(configured.output_format, OutputFormat::Tsv);
@@ -41,7 +62,7 @@ fn tsv_is_valid_in_configuration_and_the_cli_alias_overrides_it() {
 fn loads_relative_root_and_typed_values_from_default_file() {
     let temp = tempfile::tempdir().unwrap();
     fs::write(
-        temp.path().join(".gitstats.toml"),
+        temp.path().join(".git-reckon.toml"),
         r#"
 root = "repos"
 repositories = ["one"]
@@ -77,7 +98,7 @@ jobs = 3
 fn cli_scalars_override_and_lists_extend_configuration() {
     let temp = tempfile::tempdir().unwrap();
     fs::write(
-        temp.path().join(".gitstats.toml"),
+        temp.path().join(".git-reckon.toml"),
         r#"
 root = "configured"
 repositories = ["configured-repo"]
@@ -129,7 +150,7 @@ fn explicit_config_may_live_outside_the_working_directory() {
 #[test]
 fn no_config_ignores_even_a_malformed_default_file() {
     let temp = tempfile::tempdir().unwrap();
-    fs::write(temp.path().join(".gitstats.toml"), "not = [valid").unwrap();
+    fs::write(temp.path().join(".git-reckon.toml"), "not = [valid").unwrap();
 
     let settings = load_settings(&parse(&["--no-config"]), temp.path(), today()).unwrap();
     assert_eq!(settings.config_path, None);
@@ -148,7 +169,7 @@ fn reports_file_and_field_context_for_invalid_configuration() {
     ];
     for (contents, expected) in cases {
         let temp = tempfile::tempdir().unwrap();
-        let path = temp.path().join(".gitstats.toml");
+        let path = temp.path().join(".git-reckon.toml");
         fs::write(&path, contents).unwrap();
         let error = load_settings(&parse(&[]), temp.path(), today()).unwrap_err();
         assert!(error.to_string().contains(expected), "{error}");
@@ -164,7 +185,7 @@ fn reports_file_and_field_context_for_invalid_configuration() {
     ];
     for (contents, expected) in semantic_cases {
         let temp = tempfile::tempdir().unwrap();
-        let path = temp.path().join(".gitstats.toml");
+        let path = temp.path().join(".git-reckon.toml");
         fs::write(&path, contents).unwrap();
         let error = load_settings(&parse(&[]), temp.path(), today()).unwrap_err();
         assert!(error.to_string().contains(expected), "{error}");
@@ -195,7 +216,7 @@ fn cli_semantic_errors_do_not_blame_a_valid_config_file() {
     ];
     for args in cases {
         let temp = tempfile::tempdir().unwrap();
-        let path = temp.path().join(".gitstats.toml");
+        let path = temp.path().join(".git-reckon.toml");
         fs::write(&path, "jobs = 2\n").unwrap();
         let error = load_settings(&parse(args), temp.path(), today()).unwrap_err();
         assert!(

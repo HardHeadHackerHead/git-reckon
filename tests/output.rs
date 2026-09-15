@@ -1,12 +1,12 @@
 use std::path::{Path, PathBuf};
 
-use gitstats::cli::DateRange;
-use gitstats::model::{AuthorMode, RepositoryStats, Totals};
-use gitstats::output::{
+use git_reckon::cli::DateRange;
+use git_reckon::model::{AuthorMode, RepositoryStats, Totals};
+use git_reckon::output::{
     Report, humanize, render_csv, render_json, render_pretty, render_pretty_styled, render_text,
     render_tsv,
 };
-use gitstats::runner::{Diagnostic, RunOutcome};
+use git_reckon::runner::{Diagnostic, RunOutcome};
 
 fn results() -> Vec<RepositoryStats> {
     vec![

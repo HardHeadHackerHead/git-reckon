@@ -147,7 +147,14 @@ fn load_config(
     }
     let (path, required) = match &cli.config {
         Some(path) => (absolutize(current_dir, path), true),
-        None => (current_dir.join(".gitstats.toml"), false),
+        None => {
+            let primary = current_dir.join(".git-reckon.toml");
+            if primary.exists() {
+                (primary, false)
+            } else {
+                (current_dir.join(".gitstats.toml"), false)
+            }
+        }
     };
     if !path.exists() && !required {
         return Ok((None, ConfigFile::default()));

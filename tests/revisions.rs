@@ -1,6 +1,6 @@
 mod support;
 
-use gitstats::git::{
+use git_reckon::git::{
     configured_author_email, has_head, resolve_date_range, select_revisions,
     select_revisions_resolved,
 };

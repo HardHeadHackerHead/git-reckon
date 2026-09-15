@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use gitstats::discovery::discover_repositories;
+use git_reckon::discovery::discover_repositories;
 
 fn repository(path: &Path, git_file: bool) {
     fs::create_dir_all(path).unwrap();
@@ -140,7 +140,7 @@ fn expands_tilde_for_explicit_repositories() {
     };
     let home = PathBuf::from(home);
     let temp = tempfile::Builder::new()
-        .prefix("gitstats-")
+        .prefix("git-reckon-")
         .tempdir_in(&home)
         .unwrap();
     repository(&temp.path().join("repo"), false);

@@ -34,7 +34,7 @@ uv run combined_range_stats.py --csv --all-authors \
 The Rust command was:
 
 ```console
-gitstats --no-config --root /home/bob/src --format csv --all-authors \
+git reckon --no-config --root /home/bob/src --format csv --all-authors \
   --start 2026-09-01 --end 2026-10-01 gitstats maw rite
 ```
 
@@ -84,7 +84,7 @@ That probe improved from 0.627 seconds to 0.135 seconds.
 ## Intentional differences
 
 The default root is now the process working directory. The executable has no built-in repository rules.
-CLI arguments and `.gitstats.toml` provide repository policy.
+CLI arguments and `.git-reckon.toml` provide repository policy.
 
 The Rust range end is strictly exclusive. This prevents adjacent reports from sharing a boundary commit.
 The Python baseline passed `--before` directly and could include an exact boundary timestamp.

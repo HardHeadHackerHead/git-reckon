@@ -22,10 +22,10 @@ pub enum OutputFormat {
 
 #[derive(Debug, Clone, Parser)]
 #[command(
-    name = "gitstats",
+    name = "git-reckon",
     version,
     about = "Compute Git statistics for repositories in a date range",
-    long_about = "Compute commit and changed-line statistics for Git repositories. The current working directory is the default root. Repository policy may come from CLI arguments or .gitstats.toml."
+    long_about = "Compute commit and changed-line statistics for Git repositories. The current working directory is the default root. Repository policy may come from CLI arguments or .git-reckon.toml."
 )]
 pub struct Cli {
     /// Repository paths. These replace automatic discovery.
@@ -39,7 +39,7 @@ pub struct Cli {
     #[arg(long, value_name = "PATH", conflicts_with = "no_config")]
     pub config: Option<PathBuf>,
 
-    /// Do not load .gitstats.toml.
+    /// Do not load .git-reckon.toml.
     #[arg(long, conflicts_with = "config")]
     pub no_config: bool,
 

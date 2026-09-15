@@ -7,6 +7,32 @@ Git discovers the executable as a subcommand, so `git-reckon` and `git reckon` a
 The current directory is the default root. The binary contains no repository policy.
 Paths, include rules, and exclusions come from CLI options or `.git-reckon.toml`.
 
+## Example
+
+Here is a fictional month across four repositories. The values match the scale and shape of real output.
+
+```console
+$ cd ~/code
+$ git reckon --month 2026-08 --all-authors
+Git activity
+╭───────────────┬─────────┬───────┬────────────┬───────────┬───────────────╮
+│ Project       │ Commits │ Files │ Insertions │ Deletions │ Changed lines │
+├───────────────┼─────────┼───────┼────────────┼───────────┼───────────────┤
+│ atlas-api     │      84 │   412 │    +18.42k │    -3,871 │        22.29k │
+│ ember-web     │      63 │   355 │    +12.81k │    -2,944 │        15.75k │
+│ quill-cli     │      27 │   148 │     +5,612 │    -1,105 │         6,717 │
+│ signal-worker │      19 │    96 │     +3,404 │      -821 │         4,225 │
+╰───────────────┴─────────┴───────┴────────────┴───────────┴───────────────╯
+Range  2026-08-01 to 2026-09-01; all authors
+
+Summary
+  4 projects  ·  193 commits  ·  48.98k changed lines
+  +40.24k insertions  ·  -8,741 deletions  ·  1,011 files
+```
+
+From a directory of repositories, one command produces the table and combined totals.
+The same report is available as JSON, CSV, TSV, or stable line-oriented text.
+
 ## Install
 
 Install the current checkout:

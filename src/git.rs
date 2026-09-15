@@ -80,6 +80,21 @@ pub fn select_revisions(
         return Ok(Vec::new());
     }
 
+    let range = resolve_date_range(repo, start, end)?;
+    rev_list_resolved(repo, &range, author)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedDateRange {
+    start_expression: String,
+    inclusive_end: i64,
+}
+
+pub fn resolve_date_range(
+    repo: &Path,
+    start: &str,
+    end: &str,
+) -> Result<ResolvedDateRange, GitError> {
     let start_expression = at_midnight(start);
     let start_timestamp = parse_git_date(repo, start)?;
     let end_timestamp = parse_git_date(repo, end)?;
@@ -92,14 +107,37 @@ pub fn select_revisions(
     let inclusive_end = end_timestamp
         .checked_sub(1)
         .ok_or_else(|| GitError::new(repo, "range end is outside the supported timestamp range"))?;
+    Ok(ResolvedDateRange {
+        start_expression,
+        inclusive_end,
+    })
+}
+
+pub fn select_revisions_resolved(
+    repo: &Path,
+    range: &ResolvedDateRange,
+    author: Option<&str>,
+) -> Result<Vec<String>, GitError> {
+    if !has_head(repo)? {
+        return Ok(Vec::new());
+    }
+
+    rev_list_resolved(repo, range, author)
+}
+
+fn rev_list_resolved(
+    repo: &Path,
+    range: &ResolvedDateRange,
+    author: Option<&str>,
+) -> Result<Vec<String>, GitError> {
     let mut command = Command::new("git");
     command.arg("rev-list");
     if let Some(author) = author {
         command.arg(format!("--author={author}"));
     }
     command
-        .arg(format!("--since-as-filter={start_expression}"))
-        .arg(format!("--before=@{inclusive_end}"))
+        .arg(format!("--since-as-filter={}", range.start_expression))
+        .arg(format!("--before=@{}", range.inclusive_end))
         .arg("HEAD")
         .current_dir(repo);
 
@@ -141,6 +179,16 @@ pub struct Numstat {
     pub files: u64,
     pub insertions: u64,
     pub deletions: u64,
+}
+
+impl Numstat {
+    pub fn checked_add(self, repo: &Path, other: Self) -> Result<Self, GitError> {
+        Ok(Self {
+            files: checked_sum(repo, "file", self.files, other.files)?,
+            insertions: checked_sum(repo, "insertion", self.insertions, other.insertions)?,
+            deletions: checked_sum(repo, "deletion", self.deletions, other.deletions)?,
+        })
+    }
 }
 
 pub fn numstat_for_revisions(

@@ -1,6 +1,9 @@
 mod support;
 
-use gitstats::git::{configured_author_email, has_head, select_revisions};
+use gitstats::git::{
+    configured_author_email, has_head, resolve_date_range, select_revisions,
+    select_revisions_resolved,
+};
 use support::GitFixture;
 
 #[test]
@@ -68,6 +71,25 @@ fn selects_only_revisions_inside_the_requested_range() {
         })
         .collect();
     assert_eq!(subjects, ["inside", "start"]);
+}
+
+#[test]
+fn a_resolved_range_can_be_reused_without_changing_selection() {
+    let fixture = GitFixture::new();
+    fixture.commit_file(
+        "one.txt",
+        b"one\n",
+        "2024-01-10T12:00:00+00:00",
+        "Fixture User",
+        "fixture@example.com",
+        "one",
+    );
+    let range = resolve_date_range(fixture.path(), "2024-01-01", "2024-02-01").unwrap();
+
+    assert_eq!(
+        select_revisions_resolved(fixture.path(), &range, None).unwrap(),
+        select_revisions(fixture.path(), "2024-01-01", "2024-02-01", None).unwrap()
+    );
 }
 
 #[test]

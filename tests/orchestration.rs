@@ -207,3 +207,19 @@ fn serial_and_parallel_collection_have_identical_order_totals_and_failures() {
     assert_eq!(names, ["alpha", "middle", "zeta"]);
     assert_eq!(value["totals"]["commits"], 3);
 }
+
+#[test]
+fn a_first_sorted_missing_path_does_not_hide_valid_results() {
+    let temp = tempfile::tempdir().unwrap();
+    repository(temp.path(), "z-valid", true);
+    let output = run(
+        temp.path(),
+        &["--all-authors", "--format", "json", "a-missing", "z-valid"],
+    );
+
+    assert_eq!(output.status.code(), Some(1));
+    let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(value["results"].as_array().unwrap().len(), 1);
+    assert_eq!(value["results"][0]["commits"], 1);
+    assert_eq!(value["errors"].as_array().unwrap().len(), 1);
+}

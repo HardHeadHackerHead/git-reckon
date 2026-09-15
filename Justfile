@@ -6,7 +6,7 @@ check:
 install:
     #!/usr/bin/env bash
     set -euo pipefail
-    cargo install --path . --locked
+    cargo install --path . --locked --force
     if cargo install --list | grep -q '^gitstats v'; then
         cargo uninstall gitstats
     fi
